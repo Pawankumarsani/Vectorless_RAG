@@ -19,7 +19,6 @@ doc_id = result["doc_id"]
 print("Uploaded!!")
 print(f"Document ID: {doc_id}")
 print("Save this ID u see it throughout the doc.")
-#Document ID: pi-cmwxwfyb5003l0bnsdrc8z1rd
 
 print("Building tree index...")
 print("(This runs once per document - the index is cached for reuse)")
@@ -45,3 +44,26 @@ print(f"Top-level sections: {len(pageindextree)}")
 print("\n Raw tree (first node):")
 print(json.dumps(pageindextree[0] if pageindextree else {}, indent=2))
 
+# Pretty-print the full tree
+def print_tree(nodes, indent=0):
+    """Recursively print tree titles for visual overview."""
+    for node in nodes:
+        prefix = "  " * indent + ("\u2514\u2500" if indent > 0 else "")
+        page = node.get("Page Index", "?")
+        print(f"{prefix}[{node["node id"]}] {node["title"]} (p.{page})")
+        if node.get("node"):
+            print_tree(node["nodes"], indent + 1)
+            
+print("Full Document Structure:\n")
+print_tree(pageindextree)
+
+# Count total Nodes
+def count_nodes(nodes):
+    total = len(nodes)
+    for n in nodes:
+        if n.get("nodes"):
+            total += count_nodes(n["nodes"])
+    return total
+total = count_nodes(pageindextree)
+print(f"Total Nodes in Tree: {total}")
+print("Each node = one retrievable section of the document")

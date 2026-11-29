@@ -24,7 +24,7 @@ print("Building tree index...")
 print("(This runs once per document - the index is cached for reuse)")
 
 while True:
-    status_result = index_client.agent_instructions(doc_id)
+    status_result = index_client.get_document(doc_id)
     status = status_result.get("status")
     print(f"Status: {status}")
     
@@ -131,3 +131,93 @@ def find_nodes_by_ids(tree: list, target_ids: list)->list:
     return found
 
 #------------------------------Generate answer from retrieved nodes---------------------------
+def generate_answer(query: str, nodes: list, model: str = "openai/gpt-oss-120b") -> str:
+    """
+    Takes retrieved nodes as context and generates a grounded answer.
+    Instructs the LLM to cite section titles and page numbers.
+    """
+    if not nodes:
+        return "!!!! No relevant sections found in the document."
+    
+    # Build context string from retrieved nodes
+    context_parts = []
+    for node in nodes:
+        context_parts.append(
+            f"[Section: '{node['title']}' | Page {node.get('page_index', '?')}]\n"
+            f"{node.get('text', 'Content not available.')}"
+        )
+    context = "\n\n---\n\n".join(context_parts)
+    
+    prompt = f"""You are an expert document analyst.
+Answer the question using ONLY the provided context.
+For every claim you make, cite the section title and page number in parentheses.
+Be concise and precise.
+
+Question: {query}
+
+Context:
+{context}
+
+Answer:"""
+    
+    response = groq_client.chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": prompt}]
+    )
+    
+    return response.choices[0].message.content
+
+#------------------------------------Vectorless RAG function--------------------------------
+def vectorless_rag(query: str, tree: list, verbose: bool=True) -> str:
+    """
+    Full end-to-end PageIndex RAG pipeline:
+    
+    Step 1: LLM Tree Search  → finds relevant node_ids
+    Step 2: Node Retrieval   → fetches section content
+    Step 3: Answer Generation → produces cited answer
+    """
+    if verbose:
+        print(f"{"="*100}")
+        print(f"Query: {query}")
+        print(f"{"="*100}")
+        
+    # Step 1: Tree Search
+    search_result  = llm_tree_search(query, tree)
+    node_ids       = search_result.get("node_list", [])
+    
+    if verbose:
+        print(f"\n Reasoning: {search_result.get('thinking', '')[:200]}...")
+        print(f" Retrieved node IDs: {node_ids}")
+    
+    # Step 2: Retrieve nodes
+    nodes = find_nodes_by_ids(tree, node_ids)
+    
+    if verbose:
+        print(f" Sections found: {[n['title'] for n in nodes]}")
+    
+    # Step 3: Generate answer
+    answer = generate_answer(query, nodes)
+    
+    if verbose:
+        print(f"\n Answer:\n{answer}")
+    
+    return answer
+
+answer = vectorless_rag(
+    query="The executive summary contradicts itself on the Nifty's closing level — which number is right?",
+    tree=pageindextree
+)
+
+#-------------------------test with multiple queries---------------------------------
+test_queries = [
+    " If GDP grew 7.6%, why did the index fall 5.1% — and is the report's answer complete? ",
+    "Of the ₹8.5 lakh crore domestic buying, how much was genuinely new household money?",
+    "The 'best year ever' for IPOs came with the average issue down 17 percent from its offer price — is the primary market actually healthy?",
+]
+
+for q in test_queries:
+    print()
+    ans = vectorless_rag(q, pageindextree, verbose=False)
+    print(f"Q: {q}")
+    print(f"A: {ans[:300]}...")
+    print("-" * 100)

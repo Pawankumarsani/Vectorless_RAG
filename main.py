@@ -10,7 +10,7 @@ GROQ_KEY = os.getenv("GROQ_API_KEY")
 index_client = PageIndexClient(api_key=PAGEINDEX_KEY)
 groq_client = Groq(api_key=GROQ_KEY)
 
-PDF_PATH = "./India_Stock_Market_Annual_Report_FY2025-26.pdf"
+PDF_PATH = "./Modern_LLM_Fine_Tuning.pdf"
 
 print(f"Uploading PDF: {PDF_PATH}")
 result = index_client.submit_document(PDF_PATH)
@@ -204,17 +204,16 @@ def vectorless_rag(query: str, tree: list, verbose: bool=True) -> str:
     return answer
 
 answer = vectorless_rag(
-    query="The executive summary contradicts itself on the Nifty's closing level — which number is right?",
+    query="Tell me the contents covered in the Morden LLM Fine Tuning?",
     tree=pageindextree
 )
 
 #-------------------------test with multiple queries---------------------------------
 test_queries = [
-    " If GDP grew 7.6%, why did the index fall 5.1% — and is the report's answer complete? ",
-    "Of the ₹8.5 lakh crore domestic buying, how much was genuinely new household money?",
-    "The 'best year ever' for IPOs came with the average issue down 17 percent from its offer price — is the primary market actually healthy?",
+    "Summarize the full content of LoRA and QLoRA.",
+    "What are the contents in Failure modes, and the fix for each?",
+    "What are the content covered in Cost, hardware and time?"
 ]
-
 for q in test_queries:
     print()
     ans = vectorless_rag(q, pageindextree, verbose=False)
